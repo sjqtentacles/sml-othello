@@ -75,8 +75,10 @@ struct
   fun terminal (st : state) =
     null (legalMoves st) andalso null (movesFor (#board st) (opp (#turn st)))
 
+  (* also allowed when the game is over, where it changes nothing that matters:
+     a caller may pass first and look at `terminal` afterwards *)
   fun pass (st : state) =
-    if not (null (legalMoves st)) orelse terminal st then raise IllegalPass
+    if not (null (legalMoves st)) then raise IllegalPass
     else { board = #board st, turn = opp (#turn st) }
 
   fun score (st : state) =

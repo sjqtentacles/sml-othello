@@ -63,7 +63,9 @@ struct
       val () = check "terminal without a pass" (Othello.terminal over)
       val () = check "Black wins" (Othello.winner over = SOME Othello.Black)
       val () = check "no best move" (not (isSome (Othello.bestMove 3 over)))
-      val () = refusesPass "no pass after the end" over
+      (* as in a loop that passes when there is no move and then tests for the end *)
+      val () = check "still terminal after another pass"
+                 (Othello.terminal (Othello.pass over) handle Othello.IllegalPass => false)
 
       val () = section "off-board squares"
       (* d3 c3 b3 b2 b1 a3: (2,~1) would alias the empty square (1,7) *)

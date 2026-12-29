@@ -12,8 +12,7 @@ sig
   val place      : state -> int -> int -> state option   (* NONE if illegal or off the board *)
   val pass       : state -> state                (* forced pass when no moves;
                                                    raises IllegalPass if the
-                                                   mover has a legal move or
-                                                   the game is over *)
+                                                   mover has a legal move *)
   val terminal   : state -> bool                 (* neither player can move *)
   val score      : state -> int * int           (* (Black discs, White discs) *)
   val winner     : state -> int option          (* SOME Black/White or NONE=draw *)
