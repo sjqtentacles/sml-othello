@@ -38,8 +38,9 @@ Best move (depth 4): (2,3)
 val startPos   : state
 val legalMoves : state -> (int * int) list
 val place      : state -> int -> int -> state option
-val pass       : state -> state
-val terminal   : state -> bool
+val pass       : state -> state     (* raises IllegalPass unless forced *)
+exception IllegalPass
+val terminal   : state -> bool      (* neither player can move *)
 val score      : state -> int * int   (* (Black, White) disc counts *)
 val winner     : state -> int option
 val bestMove   : int -> state -> (int * int) option
@@ -57,7 +58,7 @@ make test && make test-poly && make example
 
 ## Tests
 
-**12 deterministic checks**: start position discs, 4 legal moves, flip after first move, full-game play-out, bestMove, toString.
+**30 deterministic checks**: start position discs, 4 legal moves, flip after first move, full-game play-out, bestMove, toString, game end on a placement, off-board squares, illegal and forced passes.
 
 ## License
 
