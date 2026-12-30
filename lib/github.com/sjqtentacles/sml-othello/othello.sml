@@ -8,8 +8,9 @@ struct
   type state =
     { board : int array    (* 64 cells, row-major: sq = r*8+c, 0=empty *)
     , turn  : int
-    , passed : bool        (* did the previous player pass? *)
     }
+
+  exception IllegalPass
 
   val startPos : state =
     let val b = Array.array (64, 0)
@@ -17,9 +18,13 @@ struct
         val () = Array.update (b, 3*8+4, Black)
         val () = Array.update (b, 4*8+3, Black)
         val () = Array.update (b, 4*8+4, White)
-    in  { board = b, turn = Black, passed = false } end
+    in  { board = b, turn = Black } end
 
-  fun get (st : state) r c = Array.sub (#board st, r*8+c)
+  fun onBoard r c = r >= 0 andalso r < 8 andalso c >= 0 andalso c < 8
+
+  (* r*8+c alone would alias an off-board column to the neighbouring row *)
+  fun get (st : state) r c =
+    if onBoard r c then Array.sub (#board st, r*8+c) else raise Subscript
 
   fun toMove (st : state) = #turn st
 
@@ -43,14 +48,15 @@ struct
     List.concat (List.map (fn (dr,dc) => flipsInDir board r c p dr dc) dirs)
 
   fun isLegal board r c p =
+    onBoard r c andalso
     Array.sub (board, r*8+c) = 0 andalso not (null (allFlips board r c p))
 
-  fun legalMoves (st : state) =
-    let val p = #turn st  val b = #board st
-    in  List.filter (fn (r,c) => isLegal b r c p)
-          (List.concat (List.tabulate (8, fn r =>
-            List.tabulate (8, fn c => (r,c)))))
-    end
+  fun movesFor board p =
+    List.filter (fn (r,c) => isLegal board r c p)
+      (List.concat (List.tabulate (8, fn r =>
+        List.tabulate (8, fn c => (r,c)))))
+
+  fun legalMoves (st : state) = movesFor (#board st) (#turn st)
 
   fun place (st : state) r c =
     if not (isLegal (#board st) r c (#turn st)) then NONE
@@ -62,13 +68,18 @@ struct
         val () = Array.update (b, r*8+c, p)
         val () = List.app (fn (fr,fc) => Array.update (b, fr*8+fc, p)) flips
       in
-        SOME { board = b, turn = opp p, passed = false }
+        SOME { board = b, turn = opp p }
       end
 
-  fun pass (st : state) = { board = #board st, turn = opp (#turn st), passed = true }
-
+  (* the game is over when neither player can move *)
   fun terminal (st : state) =
-    null (legalMoves st) andalso #passed st
+    null (legalMoves st) andalso null (movesFor (#board st) (opp (#turn st)))
+
+  (* also allowed when the game is over, where it changes nothing that matters:
+     a caller may pass first and look at `terminal` afterwards *)
+  fun pass (st : state) =
+    if not (null (legalMoves st)) then raise IllegalPass
+    else { board = #board st, turn = opp (#turn st) }
 
   fun score (st : state) =
     let val b = ref 0  val w = ref 0
@@ -93,7 +104,7 @@ struct
   local
     structure OG : GAME =
     struct
-      type state = { board : int array, turn : int, passed : bool }
+      type state = { board : int array, turn : int }
       type move  = int * int
       fun hash (st : state) =
         let val h = ref (#turn st)
@@ -106,10 +117,7 @@ struct
         end
       fun apply st (~1, ~1) = pass st
         | apply st (r, c) = valOf (place st r c)
-      fun terminal (st : state) =
-        let val ms = legalMoves st
-        in  null ms andalso #passed st
-        end
+      val terminal = terminal
       fun eval (st : state) =
         let val (b, w) = score st
         in  if #turn st = Black then b - w else w - b end
